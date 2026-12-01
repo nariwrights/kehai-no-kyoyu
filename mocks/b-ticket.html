@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>案B 電子チケット</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+<script src="shared.js"></script>
+<style>
+:root{--paper:#F3EFE6;--card:#FBF9F4;--ink:#141414;--mu:#6E6A62;--rule:#D8D2C4;--ok:#0E9F4E}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#A8A296;font-family:'BIZ UDPGothic',sans-serif;color:var(--ink);padding:32px}
+.board{display:flex;gap:28px;align-items:flex-start}
+.cap{font:700 13px/1.4 'BIZ UDPGothic';color:#111;margin-bottom:8px}
+.phone{width:375px;height:812px;background:var(--paper);position:relative;overflow:hidden;border-radius:28px}
+.phone.long{height:auto;min-height:812px;padding-bottom:24px}
+.fold{position:absolute;left:0;right:0;top:812px;border-top:2px dashed #d23;z-index:9}
+.fold span{position:absolute;right:8px;top:-20px;font-size:11px;color:#d23;background:var(--paper);padding:0 4px}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:52px 18px 12px;font-size:13px}
+.bar b{font-size:14px}
+.chip{font-weight:700;background:var(--ink);color:var(--paper);border-radius:4px;padding:5px 9px;font-size:12px;font-variant-numeric:tabular-nums}
+.ticket{background:var(--card);margin:0 12px;border-radius:14px;position:relative}
+.t-head{display:flex;justify-content:space-between;align-items:baseline;padding:16px 16px 4px}
+.t-head h2{font-size:15px}
+.t-head p{font-size:12px;color:var(--mu)}
+.t-head p b{font-size:20px;color:var(--ink)}
+.field{padding:0 6px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;padding:4px 16px 16px;font-size:11px;color:var(--mu)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.perf{position:relative;height:0;border-top:2px dashed var(--rule);margin:0 14px}
+.perf::before,.perf::after{content:"";position:absolute;top:-11px;width:20px;height:20px;border-radius:50%;background:var(--paper)}
+.perf::before{left:-25px}.perf::after{right:-25px}
+.stub{padding:16px 16px 18px}
+.stub .who{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mu);margin-bottom:10px}
+.stub .who i{width:14px;height:14px;border-radius:50%;background:#E4572E;box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ok)}
+.num{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:end}
+.num strong{font-size:72px;line-height:.85;font-weight:700;font-variant-numeric:tabular-nums}
+.num strong small{font-size:22px}
+.num p{font-size:15px;line-height:1.45;padding-bottom:4px;font-weight:700}
+.num p span{color:#C8411D}.num p em{font-style:normal;color:var(--ok)}
+.hint{font-size:13px;color:var(--mu);margin:12px 0 14px}
+.cta{display:block;width:100%;border:0;border-radius:10px;background:var(--ink);color:#fff;font:700 17px 'BIZ UDPGothic';padding:15px 12px 5px}
+.cta small{display:block;font-size:11px;font-weight:400;opacity:.7;padding:3px 0 9px}
+.sec{margin:22px 18px 0}
+.sec h3{font-size:13px;display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+.sec h3 span{font-weight:400;color:var(--mu);font-size:11px}
+.tr{display:grid;grid-template-columns:16px 1fr 50px 56px;gap:8px;align-items:center;padding:11px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.tr i{width:14px;height:14px;border-radius:50%}
+.tr .n{text-align:right;font-weight:700;font-size:18px}.tr .n small{font-size:11px}
+.tr .o{font-size:12px;color:var(--ok);font-weight:700;text-align:right}
+.note{font-size:11px;color:var(--mu);padding-top:8px}
+.acc{display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.acc span{color:var(--mu);font-size:12px}
+/* L0-L2 */
+.step{display:flex;justify-content:space-between;padding:56px 22px 0;font-size:12px;color:var(--mu)}
+.steps{display:flex;gap:4px}.steps i{width:24px;height:4px;background:var(--rule)}.steps i.on{background:var(--ink)}
+.pad{padding:0 22px}
+.title{font-size:24px;line-height:1.45;margin:18px 0 16px}
+.how{list-style:none;border-top:2px solid var(--ink)}
+.how li{display:grid;grid-template-columns:40px 1fr;padding:12px 0;border-bottom:1px solid var(--rule);font-size:15px;line-height:1.5;font-weight:700}
+.how li b{font-size:24px;line-height:1}
+.call{font-size:15px;line-height:1.65;margin:16px 0 12px;font-weight:700}
+.rule{list-style:none;font-size:12px;color:var(--mu);line-height:1.75}
+.rule li::before{content:"・"}
+.bottom{position:absolute;left:0;right:0;bottom:0;padding:14px 22px 30px;background:var(--paper)}
+.list{border-top:2px solid var(--ink)}
+.opt{display:grid;grid-template-columns:44px 1fr 22px;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid var(--rule);font-size:18px;font-weight:700}
+.opt i{width:44px;height:44px;border-radius:8px}
+.opt u{width:22px;height:22px;border-radius:50%;border:2px solid var(--rule)}
+.opt.on u{border:7px solid var(--ink)}
+.opt.on{background:var(--card)}
+.minor{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;margin-top:14px}
+.minor span{display:flex;gap:8px;align-items:center;font-size:14px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.minor i{width:12px;height:12px;border-radius:3px}
+.minor-h{font-size:12px;color:var(--mu);margin-top:18px}
+.opt small{display:block;font-size:12px;font-weight:400;color:var(--mu);margin-top:2px}
+</style></head><body>
+<div class="board">
+
+<div><p class="cap">L0 入口の説明</p><div class="phone">
+ <div class="step"><span>気配の共有 ・ Aホール</span><span>開演まで 9:21</span></div>
+ <div class="pad">
+  <h1 class="title">ここは、この会場の<br>中だけの部屋です。</h1>
+  <ol class="how"><li><b>1</b>いまの気持ちを1つ選ぶ</li><li><b>2</b>話しかけられてもいいかを選ぶ</li><li><b>3</b>同じ気持ちの人が3人以上いたら、人数だけ表示されます</li></ol>
+  <p class="call">合う人がいたら、スマホを置いて、顔を上げて声をかけてみてください。</p>
+  <ul class="rule"><li>表示されるのは人数だけ。名前もアカウントもありません</li><li>一言は5分で消えます</li><li>開演したら、この部屋の内容は全部消えます</li><li>話しかけられたくない時は「見てるだけ」を。選ばなくても大丈夫です</li></ul>
+ </div>
+ <div class="bottom"><button class="cta">気持ちを選びにすすむ<small>2つ選ぶと部屋に入れます</small></button></div>
+</div></div>
+
+<div><p class="cap">L1 気持ちを選ぶ</p><div class="phone">
+ <div class="step"><span>1 / 2 いまの気持ち</span><span class="steps"><i class="on"></i><i></i></span></div>
+ <div class="pad">
+  <h1 class="title">いま、したいことは？</h1>
+  <div class="list">
+   <div class="opt on"><i style="background:#E4572E"></i>グッズ交換<u></u></div>
+   <div class="opt"><i style="background:#2563EB"></i>写真を頼みたい<u></u></div>
+   <div class="opt"><i style="background:#8B3FA8"></i>情報交換<u></u></div>
+  </div>
+  <p class="minor-h">ほかの気持ち</p>
+  <div class="minor"><span><i style="background:#E89AB4"></i>推し語り</span><span><i style="background:#E9B97F"></i>感想を話したい</span><span><i style="background:#9FA3D9"></i>一緒に回りたい</span><span><i style="background:#7DBBC8"></i>布教したい</span><span><i style="background:#BDB5A8"></i>まったり</span></div>
+ </div>
+ <div class="bottom"><button class="cta">「グッズ交換」で次へ<small>次は、話しかけてよいかを選びます</small></button></div>
+</div></div>
+
+<div><p class="cap">L2 合図を選ぶ</p><div class="phone">
+ <div class="step"><span>2 / 2 合図</span><span class="steps"><i class="on"></i><i class="on"></i></span></div>
+ <div class="pad">
+  <h1 class="title">話しかけられても<br>大丈夫？</h1>
+  <div class="list">
+   <div class="opt on"><svg width="44" height="44"><circle cx="22" cy="22" r="19" fill="none" stroke="#0E9F4E" stroke-width="4"/><circle cx="22" cy="22" r="13" fill="#E4572E"/></svg><div>話しかけてOK<small>緑の輪がつきます</small></div><u></u></div>
+   <div class="opt"><svg width="44" height="44"><circle cx="22" cy="22" r="19" fill="none" stroke="#B07D1F" stroke-width="3"/><circle cx="22" cy="22" r="13" fill="#E4572E"/></svg><div>ちょっと緊張<small>黄土の輪がつきます</small></div><u></u></div>
+   <div class="opt"><svg width="44" height="44"><circle cx="22" cy="22" r="13" fill="#E4572E"/></svg><div>見てるだけ<small>輪はつきません</small></div><u></u></div>
+   <div class="opt"><svg width="44" height="44"><circle cx="22" cy="22" r="13" fill="#E4572E"/></svg><div>集中したい<small>輪はつきません</small></div><u></u></div>
+  </div>
+ </div>
+ <div class="bottom"><button class="cta">この合図で部屋に入る<small>会場の気配に、あなたの点が1つ加わります</small></button></div>
+</div></div>
+
+<div><p class="cap">L3 部屋（全長・赤線＝1画面目の下端）</p><div class="phone long">
+ <div class="fold"><span>ここまでが1画面目</span></div>
+ <div class="bar"><b>気配の共有 ・ Aホール</b><span class="chip">開演まで 9:21</span></div>
+ <div class="ticket">
+  <div class="t-head"><h2>会場の気配</h2><p><b>12</b> 人 ・ OK <b>8</b></p></div>
+  <div class="field" data-field='{"w":350,"h":270,"r":17,"bg":"#FBF9F4"}'></div>
+  <div class="legend"><span>色＝したいこと</span><span><i style="border:2.5px solid #0E9F4E"></i>話しかけてOK</span><span><i style="border:2.5px solid #B07D1F"></i>ちょっと緊張</span><span><i style="background:#141414"></i>あなた</span></div>
+  <div class="perf"></div>
+  <div class="stub">
+   <p class="who"><i></i>あなた：グッズ交換 ・ 話しかけてOK</p>
+   <div class="num"><strong>2<small>人</small></strong><p>同じ<span>「グッズ交換」</span>で<br><em>話しかけてOK</em>の人</p></div>
+   <p class="hint">緑の輪の人と目が合ったら、声をかけてみて。</p>
+   <button class="cta">声をかけたら押す<small>会場の「声かけ数」が1つ増えます</small></button>
+  </div>
+ </div>
+ <div class="sec"><h3>いま天気<span>3人そろった気持ちだけ</span></h3>
+  <div class="tr"><i style="background:#E4572E"></i>グッズ交換<span class="n">4<small>人</small></span><span class="o">OK 3</span></div>
+  <div class="tr"><i style="background:#E89AB4"></i>推し語り<span class="n">3<small>人</small></span><span class="o">OK 2</span></div>
+  <p class="note">ほか5人は、3人未満のため伏せています</p>
+ </div>
+ <div class="sec"><h3>そのほか</h3>
+  <div class="acc">一言を置く<span>5分で消えます ›</span></div>
+  <div class="acc">気持ち・合図を変える<span>›</span></div>
+  <div class="acc">壁に映す表示を開く<span>›</span></div>
+ </div>
+</div></div>
+
+</div></body></html>
