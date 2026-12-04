@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>気配の共有</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* ===== トークン：色は役割で固定（DESIGN.md 2章） ===== */
+:root{
+  --bg:#FFFFFF; --ink:#111111; --ink-2:#2B2B2B; --mu:#6B6B6B; --rule:#E3E3E3; --soft:#F3F3F1;
+  --ok:#0E9F4E; --nervous:#B07D1F; --hidden:#9A9A9A;
+  --cta:#111111; --cta-hover:#2E2E2E; --danger:#C8321E;
+  --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font-family:'M PLUS 1','Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP',sans-serif;
+  font-feature-settings:"palt";line-height:1.5;min-height:100dvh;overflow-x:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+.app{max-width:480px;margin:0 auto;min-height:100dvh;position:relative}
+.screen{padding-bottom:calc(120px + var(--safe-b));animation:in .28s ease both}
+@keyframes in{from{opacity:0}to{opacity:1}} /* transformを使うと固定ボタンの基準が崩れるため不透明度のみ */
+
+/* ===== 上部 ===== */
+.bar{display:flex;align-items:center;gap:8px;padding:calc(12px + var(--safe-t)) 16px 8px;min-height:52px;font-size:13px;font-weight:700}
+.bar .place{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.chip{margin-left:auto;flex:none;font-size:12px;font-weight:700;border:2px solid var(--ink);border-radius:6px;padding:2px 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip.soon{background:var(--ink);color:#fff}
+.textbtn{flex:none;font-size:12px;font-weight:700;color:var(--ink-2);padding:8px 2px;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.textbtn:hover{color:var(--ink)}
+.back{font-size:13px;font-weight:700;padding:8px 2px}
+.step{font-size:12px;font-weight:700;color:var(--mu)}
+.title{font-size:30px;font-weight:900;line-height:1.3;letter-spacing:-.01em;padding:6px 16px 18px}
+
+/* ===== 下端の主アクション（画面で唯一の最強色） ===== */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(255,255,255,.96);border-top:1px solid var(--rule);
+  padding:12px 16px calc(14px + var(--safe-b))}
+.dock-in{max-width:448px;margin:0 auto}
+.cta{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:64px;border-radius:8px;background:var(--cta);color:#fff;
+  padding:12px 18px;text-align:left;transition:background .15s,transform .1s}
+.cta b{display:block;font-size:18px;font-weight:900;line-height:1.3}
+.cta small{display:block;font-size:11.5px;font-weight:500;opacity:.75;margin-top:2px}
+.cta .arr{font-size:20px;font-weight:900;flex:none}
+.cta:hover{background:var(--cta-hover)}
+.cta:active{transform:scale(.985)}
+.cta:disabled{background:#D6D6D6;color:#6B6B6B;cursor:default;transform:none}
+.cta.done{background:var(--ink-2)}
+.sub-link{display:block;width:100%;text-align:center;font-size:13px;font-weight:700;color:var(--ink-2);padding:10px 0 0;text-decoration:underline;text-underline-offset:3px}
+
+/* ===== L0 ===== */
+.how{list-style:none;padding:0 16px}
+.how li{display:grid;grid-template-columns:44px 1fr;align-items:center;font-size:16px;font-weight:700;line-height:1.45;padding:7px 0}
+.how li b{width:32px;height:32px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:16px;font-weight:900}
+.call{margin:14px 16px;padding:13px 14px;background:var(--soft);font-size:15px;font-weight:700;line-height:1.6;border-left:6px solid var(--ink)}
+.rules{list-style:none;padding:0 16px;font-size:12.5px;color:var(--mu);line-height:1.75}
+.rules li{padding-left:1em;text-indent:-1em}
+.rules li::before{content:"・"}
+
+/* ===== L1 気持ち ===== */
+.tiles{display:grid;gap:8px;padding:0 16px}
+.tile{display:flex;align-items:center;justify-content:space-between;height:76px;border-radius:8px;padding:0 18px;color:#fff;font-size:22px;font-weight:900;
+  text-align:left;transition:transform .1s,box-shadow .15s,filter .15s}
+.tile:hover{filter:brightness(1.06)}
+.tile:active{transform:scale(.985)}
+.tile .mark{font-size:12px;font-weight:700;background:#fff;color:var(--ink);border-radius:99px;padding:4px 10px;opacity:0;transition:opacity .15s}
+.tile[aria-pressed="true"]{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--ink)}
+.tile[aria-pressed="true"] .mark{opacity:1}
+.minor-h{font-size:12px;font-weight:700;color:var(--mu);padding:18px 16px 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px}
+.chipbtn{font-size:15px;font-weight:700;border:2px solid var(--rule);border-radius:6px;padding:9px 12px;display:flex;align-items:center;gap:7px;min-height:44px;transition:border-color .15s,background .15s}
+.chipbtn i{width:13px;height:13px;border-radius:50%;flex:none}
+.chipbtn:hover{border-color:#BDBDBD}
+.chipbtn[aria-pressed="true"]{border-color:var(--ink);background:var(--soft);box-shadow:inset 0 0 0 1px var(--ink)}
+
+/* ===== L2 合図 ===== */
+.sigs{display:grid;gap:8px;padding:0 16px}
+.sg{display:grid;grid-template-columns:52px 1fr;gap:12px;align-items:center;padding:12px;border:2px solid var(--rule);border-radius:8px;text-align:left;transition:border-color .15s,background .15s}
+.sg:hover{border-color:#BDBDBD}
+.sg b{font-size:19px;font-weight:900;display:block;line-height:1.3}
+.sg small{font-size:12.5px;color:var(--mu)}
+.sg[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--soft)}
+
+/* ===== L3 部屋 ===== */
+.head{display:flex;align-items:baseline;gap:8px;padding:2px 16px 0}
+.head h1{font-size:30px;font-weight:900;letter-spacing:-.01em;line-height:1.2}
+.head p{font-size:13px;color:var(--mu);margin-left:auto;white-space:nowrap}
+.head p b{font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums}
+.field{display:block;width:100%;height:auto;padding:0 4px}
+.field g.p{transition:transform 2.4s cubic-bezier(.4,0,.2,1)}
+.field circle{transition:fill .8s,stroke .8s,stroke-width .4s,opacity .6s}
+.field g.enter{opacity:0}
+.field .ping{transform-box:fill-box;transform-origin:center;opacity:0;animation:ping 1.4s ease-out .5s 2}
+@keyframes ping{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(2.1)}}
+.field[data-field]{max-height:max(230px,calc(100dvh - 470px))}
+.legend{display:flex;gap:4px 12px;flex-wrap:wrap;padding:0 16px 14px;font-size:11.5px;color:var(--mu)}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%}
+.band{background:var(--tc);color:var(--on);padding:14px 16px 18px;transition:background .6s}
+.band .k{display:inline-block;font-size:12px;font-weight:700;background:var(--on);color:var(--tc);padding:2px 8px;border-radius:3px}
+.band .line{display:flex;align-items:flex-end;gap:12px;margin-top:8px}
+.band strong{font-size:84px;line-height:.82;font-weight:900;font-variant-numeric:tabular-nums;display:inline-block}
+.band strong.bump{animation:bump .5s ease}
+@keyframes bump{40%{transform:scale(1.12)}}
+.band .line{gap:14px}
+.band .line p{font-size:17px;font-weight:700;line-height:1.4;padding-bottom:2px}
+.band strong small{font-size:28px;margin-left:2px}
+.band .line p{display:flex;flex-direction:column}
+
+.band .okmark{display:inline-block;width:14px;height:14px;border-radius:50%;border:3px solid var(--on);vertical-align:-1px;margin-right:4px}
+.band .wait{font-size:22px;font-weight:900;line-height:1.35;margin-top:8px}
+.band .sub{font-size:13.5px;font-weight:500;margin-top:10px}
+.sec{padding:22px 16px 0}
+.sec h2{font-size:18px;font-weight:900;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.sec h2 span{font-size:11.5px;font-weight:500;color:var(--mu)}
+.stack{display:flex;height:28px;margin:12px 0 6px;gap:2px;border-radius:3px;overflow:hidden}
+.stack div{display:flex;align-items:center;padding-left:8px;font-size:12px;font-weight:700;min-width:0;white-space:nowrap;overflow:hidden;transition:flex-grow .8s}
+.stack .rest{background:repeating-linear-gradient(45deg,#ECECEC 0 6px,#F7F7F7 6px 12px);color:var(--mu);font-weight:500}
+.wrow{display:grid;grid-template-columns:14px 1fr auto;gap:10px;align-items:center;font-size:15px;padding:9px 0;border-bottom:1px solid var(--rule)}
+.wrow i{width:14px;height:14px;border-radius:50%}
+.wrow b{font-weight:700}
+.wrow span{color:var(--mu);font-size:13px;font-variant-numeric:tabular-nums}
+.wrow span strong{color:var(--ink);font-size:17px}
+.note{font-size:11.5px;color:var(--mu);padding-top:7px}
+.empty{font-size:14px;color:var(--mu);padding:12px 0 4px}
+.drawer{display:flex;align-items:center;justify-content:space-between;gap:10px;width:calc(100% - 32px);margin:22px 16px 0;border:2px solid var(--ink);border-radius:8px;padding:13px 14px;font-weight:700;font-size:15px;text-align:left;transition:background .15s}
+.drawer .dl b{display:block;font-size:15px}.drawer .dl small{display:block;font-size:12px;font-weight:500;color:var(--mu);margin-top:1px}
+.drawer .plus{font-size:20px;font-weight:900}
+.drawer:hover{background:var(--soft)}
+
+/* ===== シート（L4） ===== */
+.scrim{position:fixed;inset:0;z-index:40;background:rgba(17,17,17,.42);display:flex;align-items:flex-end;justify-content:center;animation:fade .2s ease both}
+@keyframes fade{from{opacity:0}}
+.sheet{background:#fff;width:100%;max-width:480px;max-height:88dvh;overflow:auto;border-radius:16px 16px 0 0;padding:8px 16px calc(20px + var(--safe-b));animation:up .26s cubic-bezier(.2,.8,.2,1) both}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.sheet-h{display:flex;align-items:center;justify-content:space-between;padding:8px 0 12px;border-bottom:2px solid var(--ink);margin-bottom:4px}
+.sheet-h h2{font-size:20px;font-weight:900}
+.close{font-size:13px;font-weight:700;padding:8px 4px;text-decoration:underline;text-underline-offset:3px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:15px 2px;border-bottom:1px solid var(--rule);text-align:left;font-size:16px;font-weight:700;transition:background .15s}
+.row:hover{background:var(--soft)}
+.row span{font-size:12px;font-weight:500;color:var(--mu);white-space:nowrap}
+.row.danger{color:var(--danger)}
+.lede{font-size:13px;color:var(--mu);padding:10px 0 4px}
+.notes{list-style:none}
+.notes li{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--rule);font-size:15px;line-height:1.5}
+.notes li span{flex:none;font-size:11.5px;color:var(--mu);padding-top:3px;font-variant-numeric:tabular-nums}
+.notes li.mine{font-weight:700}
+.compose{padding-top:14px}
+.compose textarea{width:100%;min-height:76px;border:2px solid var(--rule);border-radius:8px;padding:10px 12px;font:inherit;font-size:16px;resize:none}
+.compose textarea:focus{border-color:var(--ink);outline:none}
+.compose .cnt{font-size:11.5px;color:var(--mu);text-align:right;padding:4px 0 10px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px 0 6px}
+.seg button{border:2px solid var(--rule);border-radius:6px;padding:10px 4px;font-size:13px;font-weight:700;line-height:1.35}
+.seg button[aria-pressed="true"]{border-color:var(--ink);background:var(--soft);box-shadow:inset 0 0 0 1px var(--ink)}
+.help .how{padding:8px 0 0}.help .call{margin:12px 0}.help .rules{padding:0}
+
+/* ===== 通知 ===== */
+.toast{position:fixed;left:50%;bottom:calc(104px + var(--safe-b));transform:translateX(-50%);z-index:60;background:var(--ink);color:#fff;font-size:14px;font-weight:700;
+  padding:10px 16px;border-radius:8px;max-width:calc(100% - 32px);text-align:center;animation:toast 2.6s ease both;pointer-events:none}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,8px)}10%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+
+/* ===== 終了 ===== */
+.end{padding:calc(80px + var(--safe-t)) 16px 0}
+.end .big{font-size:34px;font-weight:900;line-height:1.3}
+.end p{font-size:15px;margin-top:14px;color:var(--ink-2)}
+.end .void{margin-top:36px;height:180px;border:2px dashed var(--rule);border-radius:8px;display:grid;place-items:center;font-size:13px;color:var(--mu)}
+
+/* ===== 壁映し ===== */
+.wall{position:fixed;inset:0;z-index:80;background:#fff;overflow:auto;padding:24px clamp(16px,4vw,56px)}
+.wall-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.wall-top h1{font-size:clamp(28px,4.6vw,64px);font-weight:900;letter-spacing:-.01em;line-height:1.1}
+.wall-top .chip{font-size:clamp(14px,1.8vw,24px);padding:4px 12px;border-width:3px}
+.wall-top .close{margin-left:8px}
+.wall-grid{display:grid;grid-template-columns:1fr;gap:20px;margin-top:16px}
+@media (min-width:900px){.wall-grid{grid-template-columns:1.5fr 1fr;align-items:start}}
+.wall .legend{padding:6px 0 0;font-size:clamp(12px,1.3vw,18px)}
+.wall-side h2{font-size:clamp(18px,2.2vw,32px);font-weight:900;border-bottom:3px solid var(--ink);padding-bottom:6px}
+.wall-row{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule);font-size:clamp(16px,2vw,30px);font-weight:700}
+.wall-row i{width:clamp(16px,1.8vw,26px);height:clamp(16px,1.8vw,26px);border-radius:50%}
+.wall-row span{font-variant-numeric:tabular-nums}
+.wall-calls{margin-top:22px;display:flex;align-items:baseline;gap:10px;font-size:clamp(15px,1.8vw,26px);font-weight:700}
+.wall-calls strong{font-size:clamp(48px,7vw,110px);font-weight:900;line-height:1}
+.poster{margin-top:22px;display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;background:var(--soft);padding:16px;border-left:8px solid var(--ink)}
+.poster .qr{width:clamp(88px,10vw,150px);aspect-ratio:1;border:3px solid var(--ink);display:grid;place-items:center;font-size:12px;font-weight:700;text-align:center;background:#fff}
+.poster p{font-size:clamp(13px,1.5vw,22px);font-weight:700;line-height:1.55}
+
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div id="layer"></div>
+<div class="sr" aria-live="polite" id="live"></div>
+
+<script>
+/* ============================================================
+   気配の共有 — 単一HTMLデモ（サーバー不要・何も保存しない）
+   ============================================================ */
+
+// ---- 色＝気持ち（全画面で固定）。main＝実利
+const TAGS = {
+  goods:   { label:'グッズ交換',     color:'#E4572E', on:'#fff', main:true },
+  photo:   { label:'写真を頼みたい', color:'#2563EB', on:'#fff', main:true },
+  info:    { label:'情報交換',       color:'#8B3FA8', on:'#fff', main:true },
+  talk:    { label:'推し語り',       color:'#E89AB4', on:'#111' },
+  kanso:   { label:'感想を話したい', color:'#E9B97F', on:'#111' },
+  together:{ label:'一緒に回りたい', color:'#9FA3D9', on:'#111' },
+  fukyo:   { label:'布教したい',     color:'#7DBBC8', on:'#111' },
+  mattari: { label:'まったり',       color:'#BDB5A8', on:'#111' },
+};
+const TAG_KEYS = Object.keys(TAGS);
+// ---- 輪＝合図（全画面で固定）。開放度の順
+const SIGS = {
+  ok:      { label:'話しかけてOK', ring:'#0E9F4E', w:4.5, hint:'緑の輪がつきます' },
+  nervous: { label:'ちょっと緊張', ring:'#B07D1F', w:3.5, hint:'黄土の輪がつきます' },
+  watch:   { label:'見てるだけ',   ring:null, hint:'輪はつきません' },
+  focus:   { label:'集中したい',   ring:null, hint:'輪はつきません' },
+};
+// ---- 場面と締め切りの言葉（抽象的な「残り時間」は使わない）
+const SCENES = {
+  live:  { name:'ライブ開演前', until:'開演まで',     endTitle:'開演しました',     place:'Aホール' },
+  goods: { name:'グッズ交換',   until:'受付終了まで', endTitle:'受付が終了しました', place:'Aホール' },
+  after: { name:'終演後',       until:'閉場まで',     endTitle:'閉場しました',     place:'Aホール' },
+};
+const RULE_N = 3;            // 3人ルール
+const NOTE_LIFE = 5*60*1000; // 一言は5分
+
+// ---- 状態（端末にもサーバーにも保存しない）
+let S;
+function fresh(scene='live'){
+  const now = 0;
+  S = {
+    screen:'l0', mode:'enter', scene,
+    myTag:null, mySig:null, pickTag:null, pickSig:null,
+    simNow:now, endAt:now + 10*60*1000, speed:1, ended:false,
+    people:seedPeople(), notes:seedNotes(now), calls:3,
+    sheet:null, wall:false, confirmEnd:false, prevBand:null,
+  };
+}
+// 仮参加者 11人（＋あなた）。5×3のスロットに配置し、ゆっくり動く
+// 千鳥配置（5・4・5）で格子感を消す
+const SLOTS = []; [[5,36,40],[4,72,112],[5,36,184],[4,72,256]].forEach(([n,x0,y])=>{ for(let c=0;c<n;c++) SLOTS.push({x:x0+c*72, y}); });
+const BLOCKED = [0,5]; // あなたの位置と、その「あなた」ラベルの下
+const ME_SLOT = 0;
+function seedPeople(){
+  const seed = [
+    ['goods','ok',2],['goods','ok',8],['goods','nervous',13],
+    ['talk','ok',6],['talk','watch',11],['talk','ok',16],
+    ['photo','ok',4],['photo','focus',14],['info','nervous',10],
+    ['kanso','watch',17],['mattari','ok',12],
+  ];
+  return seed.map(([tag,sig,slot],i)=>({id:'p'+i, tag, sig, slot, jx:rnd(-12,12), jy:rnd(-10,10)}));
+}
+function seedNotes(now){
+  return [
+    {id:'n1', text:'缶バッジ、推し以外を全部譲れます', at:now - 60*1000},
+    {id:'n2', text:'フラスタ前で写真を撮ってくれる方いますか', at:now - 2.5*60*1000},
+    {id:'n3', text:'初参戦です。ドキドキしてます', at:now - 4*60*1000},
+  ];
+}
+function rnd(a,b){ return a + Math.random()*(b-a); }
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+// ---- 集計（あなたを含む）
+function everyone(){
+  const list = S.people.map(p=>({...p}));
+  if (S.myTag) list.push({id:'me', tag:S.myTag, sig:S.mySig || 'watch', slot:ME_SLOT, jx:0, jy:0, me:true});
+  return list;
+}
+function tally(){
+  const all = everyone(), by = {};
+  TAG_KEYS.forEach(k=>by[k]={n:0, ok:0});
+  all.forEach(p=>{ by[p.tag].n++; if(p.sig==='ok') by[p.tag].ok++; });
+  const shown = TAG_KEYS.filter(k=>by[k].n>=RULE_N).sort((a,b)=>by[b].n-by[a].n || (TAGS[b].main?1:0)-(TAGS[a].main?1:0));
+  const hiddenPeople = TAG_KEYS.filter(k=>by[k].n>0 && by[k].n<RULE_N).reduce((s,k)=>s+by[k].n,0);
+  return { all, by, shown, hiddenPeople, total:all.length, okTotal:all.filter(p=>p.sig==='ok').length };
+}
+
+// ---- 時計
+function remain(){ return Math.max(0, S.endAt - S.simNow); }
+function fmt(ms){ const s=Math.ceil(ms/1000); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+function chipHTML(){ const r=remain(); return `<span class="chip${r<60000?' soon':''}" data-chip>${SCENES[S.scene].until} ${fmt(r)}</span>`; }
+
+// ---- 描画ユーティリティ
+const $ = (s,el=document)=>el.querySelector(s);
+const app = $('#app'), layer = $('#layer');
+function esc(t){ return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function ringSVG(sig, tagColor, size=52){
+  const c=size/2, R=size*0.29, g=SIGS[sig];
+  return `<svg width="${size}" height="${size}" aria-hidden="true">${g.ring?`<circle cx="${c}" cy="${c}" r="${R+7}" fill="none" stroke="${g.ring}" stroke-width="${g.w}"/>`:''}<circle cx="${c}" cy="${c}" r="${R}" fill="${tagColor}"/></svg>`;
+}
+function announce(t){ $('#live').textContent = t; }
+function toast(t){
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const el=document.createElement('div'); el.className='toast'; el.textContent=t; document.body.appendChild(el);
+  setTimeout(()=>el.remove(),2700); announce(t);
+}
+
+/* ================= 画面 ================= */
+function render(){
+  if (S.ended) return renderEnd();
+  ({l0:renderL0, l1:renderL1, l2:renderL2, room:renderRoom})[S.screen]();
+  window.scrollTo(0,0);
+}
+
+// ---- L0 説明（約束はここに集約）
+function renderL0(){
+  const sc = SCENES[S.scene];
+  app.innerHTML = `<main class="screen">
+    <div class="bar"><span class="place">${sc.place} ・ ${sc.name}</span>${chipHTML()}</div>
+    <h1 class="title">ここは、この会場の<br>中だけの部屋です。</h1>
+    ${howHTML()}
+    <div class="dock"><div class="dock-in">
+      <button class="cta" data-go="l1"><span><b>気持ちを選びにすすむ</b><small>2つ選ぶと、部屋に入れます</small></span><span class="arr" aria-hidden="true">→</span></button>
+    </div></div></main>`;
+}
+function howHTML(){
+  return `<ol class="how">
+      <li><b>1</b>いまの気持ちを1つ選んでください</li>
+      <li><b>2</b>話しかけられてもいいかどうかも選んでください</li>
+      <li><b>3</b>同じ気持ちの人が3人以上いたら、人数だけ表示されます</li>
+    </ol>
+    <p class="call">合う人がいたら、スマホを置いて、顔を上げて声をかけてみてください。それがこの部屋の使い方です。</p>
+    <ul class="rules">
+      <li>表示されるのは人数だけです。名前もアカウントもありません</li>
+      <li>一言は5分で消えます</li>
+      <li>${S.scene==='live'?'開演したら':S.scene==='goods'?'受付が終わったら':'閉場したら'}、この部屋の内容は全部消えます。何も残りません</li>
+      <li>話しかけられたくない時は「見てるだけ」を選んでください。選ばなくても大丈夫です</li>
+    </ul>`;
+}
+
+// ---- L1 気持ち
+function renderL1(){
+  const sel = S.pickTag;
+  const changing = S.mode==='change';
+  const mains = TAG_KEYS.filter(k=>TAGS[k].main), minors = TAG_KEYS.filter(k=>!TAGS[k].main);
+  app.innerHTML = `<main class="screen">
+    <div class="bar"><button class="back" data-back>← ${changing?'部屋に戻る':'説明に戻る'}</button>${chipHTML()}</div>
+    <p class="step" style="padding:0 16px">${changing?'気持ちを変える':'1 / 2 ・ いまの気持ち'}</p>
+    <h1 class="title">いま、したいことは？</h1>
+    <div class="tiles">${mains.map(k=>`<button class="tile" style="background:${TAGS[k].color}" data-tag="${k}" aria-pressed="${sel===k}">${TAGS[k].label}<span class="mark">選択中</span></button>`).join('')}</div>
+    <p class="minor-h">ほかの気持ち</p>
+    <div class="chips">${minors.map(k=>`<button class="chipbtn" data-tag="${k}" aria-pressed="${sel===k}"><i style="background:${TAGS[k].color}"></i>${TAGS[k].label}</button>`).join('')}</div>
+    <div class="dock"><div class="dock-in">${l1Cta()}</div></div></main>`;
+}
+function l1Cta(){
+  const t = S.pickTag && TAGS[S.pickTag];
+  if (!t) return `<button class="cta" disabled><span><b>気持ちを1つ選んでください</b><small>選ぶと、次へ進めます</small></span></button>`;
+  if (S.mode==='change') return `<button class="cta" data-commit-tag><span><b>「${t.label}」に変えて戻る</b><small>部屋のあなたの点の色が変わります</small></span><span class="arr" aria-hidden="true">→</span></button>`;
+  return `<button class="cta" data-go="l2"><span><b>「${t.label}」で次へ</b><small>次は、話しかけてよいかを選びます</small></span><span class="arr" aria-hidden="true">→</span></button>`;
+}
+
+// ---- L2 合図
+function renderL2(){
+  const sel = S.pickSig, changing = S.mode==='change';
+  const color = TAGS[S.pickTag || S.myTag || 'goods'].color;
+  app.innerHTML = `<main class="screen">
+    <div class="bar"><button class="back" data-back>← ${changing?'部屋に戻る':'気持ちに戻る'}</button>${chipHTML()}</div>
+    <p class="step" style="padding:0 16px">${changing?'合図を変える':'2 / 2 ・ 合図'}</p>
+    <h1 class="title">話しかけられても<br>大丈夫？</h1>
+    <div class="sigs">${Object.keys(SIGS).map(k=>`<button class="sg" data-sig="${k}" aria-pressed="${sel===k}">${ringSVG(k,color)}<span><b>${SIGS[k].label}</b><small>${SIGS[k].hint}</small></span></button>`).join('')}</div>
+    <div class="dock"><div class="dock-in">${l2Cta()}</div></div></main>`;
+}
+function l2Cta(){
+  const changing = S.mode==='change';
+  if (!S.pickSig) {
+    return changing
+      ? `<button class="cta" disabled><span><b>合図を1つ選んでください</b><small>選ぶと、部屋に戻れます</small></span></button>`
+      : `<button class="cta" data-enter="none"><span><b>選ばずに部屋に入る</b><small>輪のない点として加わります（選ばなくても大丈夫）</small></span><span class="arr" aria-hidden="true">→</span></button>`;
+  }
+  return changing
+    ? `<button class="cta" data-commit-sig><span><b>「${SIGS[S.pickSig].label}」に変えて戻る</b><small>部屋のあなたの点の輪が変わります</small></span><span class="arr" aria-hidden="true">→</span></button>`
+    : `<button class="cta" data-enter><span><b>この合図で部屋に入る</b><small>会場の気配に、あなたの点が1つ加わります</small></span><span class="arr" aria-hidden="true">→</span></button>`;
+}
+
+// ---- L3 部屋（主役＝会場の気配）
+function renderRoom(){
+  const sc = SCENES[S.scene];
+  app.innerHTML = `<main class="screen">
+    <div class="bar"><span class="place">${sc.place}</span>${chipHTML()}<button class="textbtn" data-sheet="help">使い方を見る</button></div>
+    <div class="head"><h1>会場の気配</h1><p data-head></p></div>
+    <svg class="field" data-field viewBox="0 0 360 290" role="img" aria-label="会場の気配"></svg>
+    <div class="legend" data-legend></div>
+    <section class="band" data-band aria-live="polite"></section>
+    <section class="sec"><h2>いま天気<span>3人そろった気持ちだけ</span></h2><div data-weather></div></section>
+    <button class="drawer" data-sheet="more"><span class="dl"><b>ほかの操作を開く</b><small data-notecount></small></span><span class="plus" aria-hidden="true">＋</span></button>
+    <div class="dock"><div class="dock-in">
+      <button class="cta" data-call><span><b>声をかけたら押す</b><small>会場の「声かけ数」が1つ増えます</small></span><span class="arr" aria-hidden="true">＋1</span></button>
+    </div></div></main>`;
+  S.prevBand = null;
+  updateRoom(true);
+}
+
+function updateRoom(first){
+  if (S.screen!=='room' || S.ended) return;
+  const T = tally();
+  const head = $('[data-head]'); if (head) head.innerHTML = `<b>${T.total}</b>人 ・ OK <b>${T.okTotal}</b>`;
+  drawField($('[data-field]'), T, first);
+  // 凡例：1行で済む量だけ
+  const anyHidden = T.all.some(p=>!p.me && T.by[p.tag].n<RULE_N);
+  $('[data-legend]').innerHTML = `<span>色＝したいこと</span>
+    <span><i style="border:2.5px solid ${SIGS.ok.ring}"></i>話しかけてOK</span>
+    <span><i style="border:2.5px solid ${SIGS.nervous.ring}"></i>ちょっと緊張</span>
+    <span><i style="background:#111"></i>あなた</span>
+    ${anyHidden?`<span><i style="background:#D9D9D9"></i>灰色＝3人未満で伏せた気持ち</span>`:''}`;
+  // あなたの次の一手
+  const t = TAGS[S.myTag], b = T.by[S.myTag];
+  const others = b.ok - (S.mySig==='ok'?1:0);
+  const band = $('[data-band]');
+  band.style.setProperty('--tc', t.color); band.style.setProperty('--on', t.on);
+  let inner;
+  if (b.n < RULE_N) {
+    inner = `<span class="k">あなたの気持ち ${t.label}</span>
+      <p class="wait">3人そろうと、<br>ここに人数が出ます</p>
+      <p class="sub">それまでは、緑の輪の人に声をかけてみて。</p>`;
+  } else if (others <= 0) {
+    inner = `<span class="k">あなたの気持ち ${t.label}</span>
+      <div class="line"><strong data-num>0<small>人</small></strong><p><span>同じ気持ちで</span><span><span class="okmark"></span>話しかけてOK</span></p></div>
+      <p class="sub">いまは様子見の人ばかり。緑の輪が増えたら、ここに出ます。</p>`;
+  } else {
+    inner = `<span class="k">あなたの気持ち ${t.label}</span>
+      <div class="line"><strong data-num>${others}<small>人</small></strong><p><span>同じ気持ちで</span><span><span class="okmark"></span>話しかけてOK</span></p></div>
+      <p class="sub">${S.mySig==='ok'||S.mySig==='nervous'?'緑の輪の人と目が合ったら、声をかけてみて。':'話しかけたくなったら、この人数が目安です。'}</p>`;
+  }
+  const key = b.n<RULE_N ? 'wait' : String(others);
+  if (key !== S.prevBand) {
+    band.innerHTML = inner;
+    if (S.prevBand!==null && key!=='wait') { const n=$('[data-num]'); n && n.classList.add('bump'); }
+    S.prevBand = key;
+  }
+  // いま天気
+  const w = $('[data-weather]');
+  if (!T.shown.length) w.innerHTML = `<p class="empty">まだ3人そろった気持ちはありません</p>`;
+  else w.innerHTML = `<div class="stack" aria-hidden="true">${T.shown.map(k=>`<div style="flex:${T.by[k].n};background:${TAGS[k].color};color:${TAGS[k].on}">${T.by[k].n}</div>`).join('')}${T.hiddenPeople?`<div class="rest" style="flex:${T.hiddenPeople}">ほか${T.hiddenPeople}</div>`:''}</div>
+    ${T.shown.map(k=>`<div class="wrow"><i style="background:${TAGS[k].color}"></i><b>${TAGS[k].label}${k===S.myTag?'<small style="font-size:11px;color:var(--mu);font-weight:500"> ・あなたも</small>':''}</b><span><strong>${T.by[k].n}</strong>人 ・ OK ${T.by[k].ok}</span></div>`).join('')}
+    ${T.hiddenPeople?`<p class="note">ほか${T.hiddenPeople}人は、3人未満の気持ちのため伏せています</p>`:''}`;
+  const nc = $('[data-notecount]'); if (nc) nc.textContent = `一言（${liveNotes().length}件）・気持ちの変更・壁映し`;
+}
+
+// ---- 気配の図：点＝1人、色＝したいこと、輪＝合図。3人未満の気持ちは中抜き
+function drawField(svg, T, first){
+  if (!svg) return;
+  const R = 18, ids = new Set();
+  T.all.forEach(p=>{
+    ids.add(p.id);
+    let g = svg.querySelector(`[data-id="${p.id}"]`);
+    if (!g) {
+      g = document.createElementNS('http://www.w3.org/2000/svg','g');
+      g.setAttribute('class','p'+(first?'':' enter')); g.dataset.id = p.id;
+      g.innerHTML = `<circle class="ring" r="${R+7}" fill="none"/><circle class="dot" r="${R}"/>`;
+      if (p.me) g.innerHTML += `<circle class="ping" r="${R+7}" fill="none" stroke="#111" stroke-width="2"/><rect x="-25" y="${R+9}" width="50" height="21" rx="4" fill="#111"/><text y="${R+24.5}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fff">あなた</text>`;
+      svg.appendChild(g);
+      if (!first) requestAnimationFrame(()=>requestAnimationFrame(()=>g.classList.remove('enter')));
+    }
+    const s = SLOTS[p.slot], x = Math.min(332, Math.max(28, s.x + p.jx)), y = Math.min(262, Math.max(30, s.y + p.jy));
+    g.style.transform = `translate(${x}px,${y}px)`;
+    const hidden = !p.me && T.by[p.tag].n < RULE_N;
+    const dot = g.querySelector('.dot'), ring = g.querySelector('.ring'), sg = SIGS[p.sig];
+    dot.setAttribute('fill', hidden ? '#D9D9D9' : TAGS[p.tag].color);
+    dot.setAttribute('stroke', p.me ? '#111' : 'none');
+    dot.setAttribute('stroke-width', p.me ? 4.5 : 0);
+    ring.setAttribute('stroke', sg.ring || 'transparent');
+    ring.setAttribute('stroke-width', sg.ring ? sg.w : 0);
+    if (p.me) svg.appendChild(g); // あなたは常に最前面
+  });
+  svg.querySelectorAll('g.p').forEach(g=>{ if(!ids.has(g.dataset.id)) { g.style.opacity=0; setTimeout(()=>g.remove(),600); g.dataset.id='gone'; } });
+  svg.setAttribute('aria-label', `会場の気配：${T.total}人、話しかけてOK ${T.okTotal}人`);
+}
+
+/* ================= L4 奥（シート） ================= */
+function openSheet(kind){ S.sheet = kind; S.confirmEnd=false; renderSheet(); }
+function closeSheet(){ S.sheet = null; layer.innerHTML=''; }
+function renderSheet(){
+  if (!S.sheet) { layer.innerHTML=''; return; }
+  let h='', body='';
+  if (S.sheet==='more') {
+    h='そのほかの操作';
+    body = `
+      <button class="row" data-sheet="notes">一言を見る・置く<span>いま${liveNotes().length}件 ・ 5分で消えます ›</span></button>
+      <button class="row" data-change="l1">気持ちを変える<span>いま「${TAGS[S.myTag].label}」 ›</span></button>
+      <button class="row" data-change="l2">合図を変える<span>いま「${S.mySig?SIGS[S.mySig].label:'選んでいない'}」 ›</span></button>
+      <button class="row" data-wall>壁に映す表示を開く<span>会場スクリーン用 ›</span></button>
+      <button class="row" data-sheet="host">進行役の操作<span>場面・終了 ›</span></button>`;
+  } else if (S.sheet==='notes') {
+    const notes = liveNotes();
+    h='一言';
+    body = `<p class="lede">名前は出ません。置いた一言は5分で消えます。</p>
+      <ul class="notes">${notes.length?notes.map(n=>`<li class="${n.mine?'mine':''}">${esc(n.text)}<span>${n.mine?'あなた ・ ':''}あと${Math.max(1,Math.ceil((NOTE_LIFE-(S.simNow-n.at))/60000))}分</span></li>`).join(''):'<li style="color:var(--mu)">いまは一言がありません</li>'}</ul>
+      <div class="compose">
+        <label class="sr" for="note">一言（40文字まで）</label>
+        <textarea id="note" maxlength="40" placeholder="例：缶バッジ交換できます"></textarea>
+        <p class="cnt"><span data-cnt>0</span> / 40</p>
+        <button class="cta" data-post disabled><span><b>この一言を置く</b><small>名前なしで全員に見え、5分で消えます</small></span></button>
+      </div>`;
+  } else if (S.sheet==='host') {
+    h='進行役の操作';
+    body = `<p class="lede">場面を選ぶと、締め切りの言葉が変わります。</p>
+      <div class="seg" role="group" aria-label="場面">${Object.keys(SCENES).map(k=>`<button data-scene="${k}" aria-pressed="${S.scene===k}">${SCENES[k].name}</button>`).join('')}</div>
+      <button class="row" data-speed>${S.speed===1?'時間を10倍速にする（デモ）':'時間を通常の速さに戻す'}<span>${S.speed===1?'いま 通常':'いま 10倍速'}</span></button>
+      <button class="row" data-wall>壁に映す表示を開く<span>会場スクリーン用 ›</span></button>
+      <button class="row danger" data-end>${S.confirmEnd?'もう一度押すと、全部消えます':'部屋を終了して、全部消す'}<span>${S.confirmEnd?'取り消せません':'気配・一言すべて'}</span></button>`;
+  } else if (S.sheet==='help') {
+    h='使い方';
+    body = `<div class="help">${howHTML()}</div>`;
+  }
+  layer.innerHTML = `<div class="scrim" data-scrim><div class="sheet" role="dialog" aria-modal="true" aria-label="${h}">
+    <div class="sheet-h"><h2>${h}</h2><button class="close" data-close>閉じる</button></div>${body}</div></div>`;
+}
+function liveNotes(){ return S.notes.filter(n=>S.simNow - n.at < NOTE_LIFE).sort((a,b)=>b.at-a.at); }
+
+/* ================= 終了：全消去 ================= */
+function endRoom(){
+  const scene = S.scene;
+  S.people=[]; S.notes=[]; S.myTag=null; S.mySig=null; S.calls=0; // 何も残さない
+  S.ended = true; S.sheet=null; layer.innerHTML='';
+  if (S.wall) { S.wall=false; $('.wall')?.remove(); }
+  S.scene = scene; render();
+}
+function renderEnd(){
+  const sc = SCENES[S.scene];
+  app.innerHTML = `<main class="screen end">
+    <p class="big">${sc.endTitle}。</p>
+    <p>この部屋の内容は全部消えました。気配も一言も、何も残っていません。</p>
+    <div class="void" aria-hidden="true">ここにあった気配は、もうありません</div>
+    <div class="dock"><div class="dock-in">
+      <button class="cta" data-restart><span><b>デモを最初からもう一度</b><small>新しい部屋の説明画面に戻ります</small></span><span class="arr" aria-hidden="true">→</span></button>
+    </div></div></main>`;
+  window.scrollTo(0,0);
+}
+
+/* ================= 壁映し（個人の操作UIは出さない） ================= */
+function openWall(){
+  closeSheet(); S.wall = true;
+  const el = document.createElement('div'); el.className='wall'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','壁映し表示');
+  el.innerHTML = `<div class="wall-top"><h1>会場の気配</h1><span data-wchip></span><button class="close" data-wallclose style="margin-left:auto">壁映しを終える</button></div>
+    <div class="wall-grid">
+      <div><svg class="field" data-wfield viewBox="0 0 360 290" role="img"></svg>
+        <div class="legend"><span>色＝したいこと</span><span><i style="border:2.5px solid ${SIGS.ok.ring}"></i>話しかけてOK</span><span><i style="border:2.5px solid ${SIGS.nervous.ring}"></i>ちょっと緊張</span></div></div>
+      <div class="wall-side"><h2>いま天気</h2><div data-wweather></div>
+        <div class="wall-calls"><strong data-wcalls>0</strong>回 声がかかりました</div>
+        <div class="poster"><div class="qr">QRコード<br>（デモ）</div><p>隣の人と、ちょっと話すきっかけに。<br>登録なし、名前も出ません。<br>誰が誰だかは、最後まで分かりません。</p></div>
+      </div></div>`;
+  document.body.appendChild(el);
+  updateWall(true);
+}
+function updateWall(first){
+  if (!S.wall) return;
+  const T = tally();
+  // 壁には「あなた」を出さない
+  const T2 = {...T, all:T.all.filter(p=>!p.me)};
+  const svg = $('[data-wfield]'); drawField(svg, T2, first);
+  $('[data-wchip]').innerHTML = chipHTML();
+  $('[data-wcalls]').textContent = S.calls;
+  $('[data-wweather]').innerHTML = T.shown.length ? T.shown.map(k=>`<div class="wall-row"><i style="background:${TAGS[k].color}"></i>${TAGS[k].label}<span>${T.by[k].n}人 ・ OK ${T.by[k].ok}</span></div>`).join('')
+    : `<p class="wall-row" style="display:block;color:var(--mu)">まだ3人そろった気持ちはありません</p>`;
+}
+
+/* ================= 気配がゆっくり移り変わる ================= */
+function simTick(){
+  if (S.ended) return;
+  const P = S.people, r = Math.random();
+  const freeSlots = () => SLOTS.map((_,i)=>i).filter(i=>!BLOCKED.includes(i) && !P.some(p=>p.slot===i));
+  if (r < .30) { const p = pick(P); p.sig = pick(['ok','ok','ok','nervous','watch','focus']); }
+  else if (r < .55) { // 人は集まりやすい：7割は誰かと同じ気持ちに寄る
+    const p = pick(P), q = pick(everyone().filter(x=>x.id!==p.id));
+    p.tag = Math.random()<.7 ? q.tag : pick(['goods','photo','info','talk','kanso','together','fukyo','mattari']); }
+  else if (r < .85) { const p = pick(P), f = freeSlots(); if (f.length) { p.slot = pick(f); p.jx=rnd(-12,12); p.jy=rnd(-10,10); } }
+  else { // 11〜12人の間で出入り
+    if (P.length >= 12) P.splice(Math.floor(Math.random()*P.length),1);
+    else { const f=freeSlots(); if (f.length) P.push({id:'p'+Date.now(), tag:pick(['goods','photo','talk','info','kanso']), sig:pick(['ok','ok','nervous','watch']), slot:pick(f), jx:rnd(-12,12), jy:rnd(-10,10)}); }
+  }
+  // 位置の小さな揺れ
+  P.forEach(p=>{ if (Math.random()<.35) { p.jx=rnd(-12,12); p.jy=rnd(-10,10); } });
+  updateRoom(); updateWall();
+}
+
+let last = performance.now();
+function clock(){
+  const now = performance.now(), dt = now - last; last = now;
+  if (!S.ended) {
+    S.simNow += dt * S.speed;
+    document.querySelectorAll('[data-chip]').forEach(c=>{ const r=remain(); c.textContent = `${SCENES[S.scene].until} ${fmt(r)}`; c.classList.toggle('soon', r<60000); });
+    if (remain() <= 0) endRoom();
+  }
+}
+
+/* ================= 操作 ================= */
+document.addEventListener('click', e=>{
+  const b = e.target.closest('button,[data-scrim]'); if (!b) return;
+  const d = b.dataset;
+  if (d.scrim!==undefined && e.target===b) return closeSheet();
+  if (b.matches('[data-scrim]')) return;
+  if (d.go) { if (d.go==='l1') { S.mode='enter'; S.pickTag=S.myTag; } if (d.go==='l2') S.pickSig=S.mySig; S.screen=d.go; return render(); }
+  if (d.back!==undefined) { S.screen = S.mode==='change' ? 'room' : (S.screen==='l2'?'l1':'l0'); return render(); }
+  if (d.tag) { S.pickTag=d.tag; document.querySelectorAll('[data-tag]').forEach(x=>x.setAttribute('aria-pressed', x.dataset.tag===d.tag)); $('.dock-in').innerHTML=l1Cta(); return; }
+  if (d.sig) { S.pickSig = S.pickSig===d.sig && S.mode!=='change' ? null : d.sig;
+    document.querySelectorAll('[data-sig]').forEach(x=>x.setAttribute('aria-pressed', x.dataset.sig===S.pickSig)); $('.dock-in').innerHTML=l2Cta(); return; }
+  if (d.enter!==undefined) { S.myTag=S.pickTag; S.mySig = d.enter==='none'?null:S.pickSig; S.screen='room'; render(); toast('部屋に入りました。あなたの点が加わりました'); return; }
+  if (d.commitTag!==undefined) { S.myTag=S.pickTag; S.mode='enter'; S.screen='room'; render(); toast(`気持ちを「${TAGS[S.myTag].label}」に変えました`); return; }
+  if (d.commitSig!==undefined) { S.mySig=S.pickSig; S.mode='enter'; S.screen='room'; render(); toast(`合図を「${SIGS[S.mySig].label}」に変えました`); return; }
+  if (d.call!==undefined) {
+    if (b.classList.contains('done')) return;
+    S.calls++; b.classList.add('done'); b.querySelector('b').textContent='記録しました'; b.querySelector('.arr').textContent='✓';
+    toast(`会場の声かけ、これで${S.calls}回目です`); updateWall();
+    setTimeout(()=>{ if(!b.isConnected) return; b.classList.remove('done'); b.querySelector('b').textContent='声をかけたら押す'; b.querySelector('.arr').textContent='＋1'; }, 2500);
+    return;
+  }
+  if (d.sheet) return openSheet(d.sheet);
+  if (d.close!==undefined) return closeSheet();
+  if (d.change) { closeSheet(); S.mode='change'; S.pickTag=S.myTag; S.pickSig=S.mySig; S.screen=d.change; return render(); }
+  if (d.wall!==undefined) return openWall();
+  if (d.wallclose!==undefined) { S.wall=false; $('.wall')?.remove(); return; }
+  if (d.scene) { S.scene=d.scene; S.endAt = S.simNow + 10*60*1000; renderSheet(); render(); updateWall(); toast(`場面を「${SCENES[d.scene].name}」にしました`); return; }
+  if (d.speed!==undefined) { S.speed = S.speed===1?10:1; renderSheet(); return; }
+  if (d.end!==undefined) { if (!S.confirmEnd) { S.confirmEnd=true; return renderSheet(); } return endRoom(); }
+  if (d.post!==undefined) { const t=$('#note').value.trim(); if(!t) return; S.notes.push({id:'m'+Date.now(), text:t, at:S.simNow, mine:true}); renderSheet(); updateRoom(); toast('一言を置きました。5分で消えます'); return; }
+  if (d.restart!==undefined) { const sc=S.scene; fresh(sc); return render(); }
+});
+document.addEventListener('input', e=>{
+  if (e.target.id==='note') { const n=e.target.value.length; $('[data-cnt]').textContent=n; $('[data-post]').disabled = !e.target.value.trim(); }
+});
+document.addEventListener('keydown', e=>{ if (e.key==='Escape') { if (S.sheet) closeSheet(); else if (S.wall) { S.wall=false; $('.wall')?.remove(); } } });
+
+// 一言の残り時間表示を更新（シートが開いている時だけ）
+setInterval(()=>{ if (S.sheet==='notes' && !document.activeElement?.matches('textarea')) renderSheet(); if (S.screen==='room') { const nc=$('[data-notecount]'); if(nc) nc.textContent=`一言（${liveNotes().length}件）・気持ちの変更・壁映し`; } }, 5000);
+
+fresh();
+// デモ確認用：#room で部屋から開く
+if (location.hash==='#room') { S.myTag='goods'; S.mySig='ok'; S.screen='room'; }
+if (location.hash==='#wall') { S.myTag='goods'; S.mySig='ok'; S.screen='room'; }
+render();
+if (location.hash==='#wall') openWall();
+setInterval(clock, 250);
+setInterval(simTick, 6000);
+</script>
+</body>
+</html>
